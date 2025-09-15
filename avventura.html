@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Tua Avventura</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap');
+        
+        body {
+            font-family: 'Merriweather', serif;
+            background: #2c3e50;
+            color: #ecf0f1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .story-container {
+            max-width: 800px;
+            width: 100%;
+            background: #34495e;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            transition: all 0.5s ease-in-out;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #f1c40f;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        #story-text {
+            font-size: 1.2rem;
+            line-height: 1.8;
+            border-left: 4px solid #f1c40f;
+            padding-left: 20px;
+            text-align: left;
+            transition: opacity 0.5s ease-in-out;
+        }
+        
+        #story-image {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            display: none;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        #choices-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .choice-button {
+            padding: 15px 25px;
+            border-radius: 8px;
+            background: #1abc9c;
+            color: white;
+            font-size: 1rem;
+            font-weight: 700;
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.2s, box-shadow 0.3s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            font-family: 'Merriweather', serif;
+        }
+
+        .choice-button:hover {
+            background: #16a085;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .choice-button:active {
+            transform: translateY(0);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        .choice-button.restart-button {
+            background: #e74c3c;
+        }
+
+        .choice-button.restart-button:hover {
+            background: #c0392b;
+        }
+
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #f1c40f;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+            display: none;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .combat-stats {
+            display: flex;
+            justify-content: space-around;
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        .character-hp, .enemy-hp {
+            background-color: #2c3e50;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #f1c40f;
+            width: 45%;
+        }
+
+        .hp-bar {
+            height: 10px;
+            background-color: #e74c3c;
+            border-radius: 5px;
+            margin-top: 5px;
+            transition: width 0.5s ease-in-out;
+        }
+
+        .inventory-item {
+            padding: 10px 15px;
+            border-radius: 8px;
+            background: #34495e;
+            color: white;
+            cursor: pointer;
+            text-align: center;
+            transition: background 0.3s, transform 0.2s;
+        }
+
+        .inventory-item:hover {
+            background: #2c3e50;
+            transform: translateY(-2px);
+        }
+        
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex items-center justify-center p-4">
+
+<div class="story-container">
+    <h1 id="game-title">La Tua Avventura</h1>
+    <img id="story-image" src="" alt="Immagine della scena">
+    <div id="loading-spinner" class="loading-spinner"></div>
+    <div id="story-text"></div>
+    <div id="combat-stats" class="combat-stats" style="display: none;">
+        <div class="character-hp">
+            <h3 class="font-bold text-lg">Il Tuo Gruppo</h3>
+            <div id="player-hp-display"></div>
+            <div id="player-hp-bar-container" class="mt-2"></div>
+        </div>
+        <div class="enemy-hp">
+            <h3 class="font-bold text-lg">Avversario</h3>
+            <div id="enemy-hp-display"></div>
+            <div id="enemy-hp-bar" class="hp-bar" style="width: 100%;"></div>
+        </div>
+    </div>
+    <div id="choices-container"></div>
+</div>
+
+<script>
+    const storyData = {
+        "start": {
+            "text": "Sei un avventuriero in cerca di gloria, quando ti imbatti in un nano dai capelli rossi con un accento stranamente spagnolo. Ti sorride e ti chiede: 'Amigo, vuoi unirti a me per un gioco?'",
+            "imagePrompt": "A charismatic red-haired dwarf adventurer smiling, standing on a cobblestone road, fantasy style, digital painting.",
+            "choices": [
+                { "text": "Unirsi al nano", "nextScene": "meeting_crew" },
+                { "text": "Rifiutare e andartene", "nextScene": "end_safe" }
+            ]
+        },
+        "meeting_crew": {
+            "text": "Accetti e il nano, che si presenta come Thur, ti porta a conoscere i suoi amici: il mezz'orco Walgeon, la drow Scylla e l'umano Sepro che sembra non dormire da giorni. Thur spiega che il 'gioco' consiste nel sconfiggere Ulder Ravengard per portare la pace nel reame. Siete pronti alla battaglia?",
+            "imagePrompt": "A group of diverse fantasy adventurers: a muscular half-orc, an elegant drow, a very tired-looking human, and a red-haired dwarf with a Spanish accent, standing together, cinematic.",
+            "choices": [
+                { "text": "Sì, andiamo!", "nextScene": "combat_ulder_ravengard" },
+                { "text": "Forse è meglio riposare prima...", "nextScene": "end_safe" }
+            ]
+        },
+        "combat_ulder_ravengard": {
+            "text": "Affrontate Ulder Ravengard in un'arena. Sguaina la sua spada e urla 'La pace nel reame sarà la pace che io deciderò!'.",
+            "imagePrompt": "A menacing warrior with a cold face and dark eyes, in full armor, standing in a large arena, fantasy style, menacing atmosphere.",
+            "isCombat": true,
+            "enemy": {
+                "name": "Ulder Ravengard",
+                "maxHP": 100,
+                "currentHP": 100,
+                "damage": 15
+            },
+            "winScene": "explore_forest",
+            "loseScene": "end_cemetery"
+        },
+        "explore_forest": {
+            "text": "Avete sconfitto Ulder Ravengard! Mentre lasciate l'arena, il vostro percorso si divide. Cosa vi aspetta?",
+            "choices": [
+                { "text": "Incontrare un personaggio a caso", "nextScene": "random_event_trigger" },
+                { "text": "Proseguire lungo il sentiero principale", "nextScene": "path_converge" }
+            ]
+        },
+        "random_event_trigger": {
+            // Questa scena funge da punto di ingresso per gli eventi casuali.
+            // Il gioco decide quale evento mostrare in base alla logica di stato.
+            "text": "Proseguendo lungo il sentiero, qualcosa attira la vostra attenzione...",
+            "isRandom": true
+        },
+        "meeting_anya": {
+            "text": "Lungo il sentiero, incontrate Anya, una seducente piratessa. 'Navigare è un incubo', sospira. 'Mi serve un equipaggio e un tesoro. Che ne dite di unirvi a me? Forse abbiamo una possibilità di ottenere ricchezze!'",
+            "imagePrompt": "A charming pirate woman with a smile, standing on a forest path, her ship looks broken in the background.",
+            "choices": [
+                { "text": "Unirsi alla piratessa", "nextScene": "trust_anya" },
+                { "text": "Rifiutare la sua offerta", "nextScene": "return_to_forest" }
+            ]
+        },
+        "trust_anya": {
+            "text": "Vi unite ad Anya. Vi porta al suo nascondiglio, dove vi offre uno scudo. 'Non è il mio tesoro, ma potrebbe esserti utile. Ne ho molti e sono tutti uguali.' dice lei sorridendo. Ma siete sicuri sia la verità?",
+            "isLoot": true,
+            "choices": [
+                { "text": "Ringraziarla e tornare sul sentiero", "nextScene": "return_to_forest" }
+            ],
+            "items": [
+                { "name": "Scudo Riflettente", "effect": "boost_defense", "value": 15, "description": "Un robusto scudo che aumenta la tua difesa di 15 punti." }
+            ]
+        },
+        "meeting_eigon": {
+            "text": "Un rumore strano proviene dalla foresta, dove un arciere matto di nome Eigon sta sparando a tutto ciò che si muove. 'Che bello!' ride, 'Vediamo se anche voi siete dei bersagli da colpire!'",
+            "imagePrompt": "A deranged archer with wild hair and a maniacal grin, shooting arrows into the trees of a dark forest, fantasy style.",
+            "choices": [
+                { "text": "Affrontare Eigon", "nextScene": "challenge_eigon_fight" },
+                { "text": "Cercare di calmarlo", "nextScene": "convince_eigon" }
+            ]
+        },
+        "challenge_eigon_fight": {
+            "text": "Eigon alza il suo arco, pronto a colpirvi. Voi siete pronti alla battaglia?",
+            "isCombat": true,
+            "enemy": {
+                "name": "Eigon",
+                "maxHP": 80,
+                "currentHP": 80,
+                "damage": 10
+            },
+            "winScene": "eigon_loot",
+            "loseScene": "end_cemetery"
+        },
+        "eigon_loot": {
+            "text": "Sconfitto Eigon, trovate la sua faretra. All'interno ci sono delle frecce uniche, in grado di penetrare qualsiasi armatura.",
+            "isLoot": true,
+            "choices": [
+                { "text": "Prendere le frecce e continuare", "nextScene": "return_to_forest" }
+            ],
+            "items": [
+                { "name": "Frecce Perforanti", "effect": "boost_damage", "value": 15, "description": "Aumenta permanentemente il tuo danno di 15 punti." }
+            ]
+        },
+        "convince_eigon": {
+            "text": "Riuscite a calmarlo e gli spiegate il vostro obiettivo di riportare la pace. Eigon, sorpreso, vi dona un piccolo amuleto. 'Spero vi sia utile per affrontare la vostra missione. Buona fortuna, cercate di non morire.'",
+            "isLoot": true,
+            "choices": [
+                { "text": "Continuare l'avventura", "nextScene": "return_to_forest" }
+            ],
+            "items": [
+                { "name": "Amuleto di Eigon", "effect": "heal", "value": 75, "description": "Un amuleto magico che cura una grande quantità di HP." }
+            ]
+        },
+        "meeting_paladin": {
+            "text": "In mezzo al sentiero, trovate un paladino dalla carnagione pallidissima che si sta allenando con la sua spada. L'unico suono che emette è 'MHHH'.",
+            "imagePrompt": "A muscular, pale paladin with a shining sword, training in a forest, his expression is stoic and focused.",
+            "choices": [
+                { "text": "Chiedere aiuto al paladino", "nextScene": "ask_paladin_help" },
+                { "text": "Ignorarlo e proseguire", "nextScene": "return_to_forest" }
+            ]
+        },
+        "ask_paladin_help": {
+            "text": "Chiedete aiuto, e lui continua a fare 'MHHH'. Capite che dovete essere voi ad agire. Vi spinge delicatamente a prendere una cassa, che si rivela essere una corazza.",
+            "isLoot": true,
+            "choices": [
+                { "text": "Indossare la corazza e continuare", "nextScene": "return_to_forest" }
+            ],
+            "items": [
+                { "name": "Corazza del Paladino", "effect": "boost_max_hp", "value": 50, "description": "Un'armatura sacra che aumenta la tua vita massima di 50 punti." }
+            ]
+        },
+        "random_event_box": {
+            "text": "In mezzo al sentiero trovate una vecchia scatola di legno. Potrebbe essere una trappola, ma la curiosità vi spinge ad aprirla.",
+            "imagePrompt": "A worn-out, ancient-looking wooden chest in the middle of a forest path, fantasy style, mystery.",
+            "isRandomLoot": true,
+            "lootCount": 2,
+            "choices": [
+                { "text": "Controllare il bottino", "nextScene": "return_to_forest" }
+            ]
+        },
+        "meeting_hermit": {
+            "text": "Vi imbattete in un eremita dai capelli rossi, un vecchio pirata che ha abbandonato la via dell'illegalità e si dedica al ricamo di mutande in pizzo. Ti offre un paio di mutande magiche.",
+            "imagePrompt": "An old red-haired pirate hermit, with a beard and eye-patch, sitting in a cave while knitting tiny lace underwear, whimsical and funny style.",
+            "choices": [
+                { "text": "Prendere le mutande rosse (Velocità)", "nextScene": "loot_red_pants" },
+                { "text": "Prendere le mutande blu (Difesa)", "nextScene": "loot_blue_pants" },
+                { "text": "Rifiutare l'offerta e continuare", "nextScene": "return_to_forest" }
+            ]
+        },
+        "loot_red_pants": {
+            "text": "L'eremita ti dona un paio di mutande di pizzo rosso. Le indossi e senti un'incredibile agilità. Però, cavolo se prudono!",
+            "isLoot": true,
+            "choices": [
+                { "text": "Continuare l'avventura", "nextScene": "return_to_forest" }
+            ],
+            "items": [
+                { "name": "Mutande di Pizzo Rosse", "effect": "boost_damage", "value": 10, "description": "Aumenta permanentemente il tuo danno di 10 punti." }
+            ]
+        },
+        "loot_blue_pants": {
+            "text": "L'eremita ti dona un paio di mutande di pizzo blu. Le indossi e ti senti invincibile. Forse la tua difesa è aumentata, ma la tua vista è compromessa dal pizzo che ti copre gli occhi.",
+            "isLoot": true,
+            "choices": [
+                { "text": "Continuare l'avventura", "nextScene": "return_to_forest" }
+            ],
+            "items": [
+                { "name": "Mutande di Pizzo Blu", "effect": "boost_defense", "value": 5, "description": "Aumenta permanentemente la tua difesa di 5 punti." }
+            ]
+        },
+        "return_to_forest": {
+            "text": "Dopo l'incontro, tornate sul sentiero principale della foresta. Cosa farete ora?",
+            "choices": [
+                { "text": "Incontrare un altro personaggio a caso", "nextScene": "random_event_trigger" },
+                { "text": "Proseguire lungo il sentiero principale", "nextScene": "path_converge" }
+            ]
+        },
+        "path_converge": {
+            "text": "Tutti i sentieri si riuniscono in un'unica strada principale. Proseguendo, un uomo-drago-lucertola un po' megalomane vi ferma per avvertirvi del grande pericolo imminente. 'State attenti! C'è un uomo forte, muscoloso e con una bellezza ineguagliabile che vi aspetta!'",
+            "imagePrompt": "A man-dragon-lizard hybrid, with a slightly smug expression, wearing a royal cape and a small crown, warning adventurers about a great danger.",
+            "choices": [
+                { "text": "Ringraziarlo e andare avanti", "nextScene": "combat_marko_werner" }
+            ]
+        },
+        "combat_marko_werner": {
+            "text": "Vi trovate di fronte a Marko Werner Kurstald, un uomo alto e muscoloso in armatura completa. I suoi occhi azzurri e i capelli ricci vi fissano. 'Ah, sono davvero bello, forte e muscoloso!', dice, e le sue parole vi colpiscono come un'onda d'urto.",
+            "imagePrompt": "A very handsome, muscular man with blue eyes and medium-length curly hair, wearing a full, shining suit of armor, standing in a menacing but beautiful pose.",
+            "isCombat": true,
+            "enemy": {
+                "name": "Marko Werner Kurstald",
+                "maxHP": 200,
+                "currentHP": 200,
+                "damage": 25,
+                "specialAttackName": "Il Potere del Sorriso"
+            },
+            "winScene": "end_victory",
+            "loseScene": "end_cemetery"
+        },
+        "no_more_random_events": {
+            "text": "Avete esplorato ogni angolo della foresta e non ci sono più personaggi da incontrare. Il sentiero principale è l'unica via rimasta.",
+            "choices": [
+                { "text": "Proseguire verso la battaglia finale", "nextScene": "path_converge" }
+            ]
+        },
+        "end_victory": {
+            "text": "Sconfitti Marko e il suo ego, la pace è stata finalmente ristabilita! Tutti i personaggi del tuo gruppo si riuniscono, felici e soddisfatti, brindando alla tua vittoria.",
+            "imagePrompt": "The adventurer group (dwarf, half-orc, drow, tired human) all drinking together happily in a fantasy tavern, celebrating a victory, festive atmosphere, digital art.",
+            "choices": [
+                { "text": "Ricomincia l'avventura", "nextScene": "start" }
+            ]
+        },
+        "end_cemetery": {
+            "text": "Siete stati sconfitti. I vostri nomi rimarranno solo un triste ricordo in un cimitero dimenticato. Non avete portato la pace nel reame.",
+            "imagePrompt": "A spooky and misty fantasy cemetery with old tombstones and a creepy atmosphere, digital painting.",
+            "choices": [
+                { "text": "Ricomincia l'avventura", "nextScene": "start" }
+            ]
+        },
+        "end_safe": {
+            "text": "Decidi che l'avventura non fa per te. Ritornerai a casa sano e salvo e la tua vita continuerà noiosa come sempre. L'avventura finisce qui.",
+            "choices": [
+                { "text": "Ricomincia l'avventura", "nextScene": "start" }
+            ]
+        }
+    };
+
+    // Lista completa di tutti i possibili oggetti casuali, inclusi quelli negativi
+    const allLootItems = [
+        { "name": "Pozione di Cura", "effect": "heal", "value": 50, "description": "Una pozione rossa che cura una grande quantità di HP." },
+        { "name": "Amuleto di Eigon", "effect": "heal", "value": 75, "description": "Un amuleto magico che cura una grande quantità di HP." },
+        { "name": "Stivali della Velocità", "effect": "boost_damage", "value": 10, "description": "Aumenta permanentemente il tuo danno di 10 punti." },
+        { "name": "Anello del Guardiano", "effect": "boost_defense", "value": 5, "description": "Aumenta permanentemente la tua difesa di 5 punti." },
+        { "name": "Corazza Infrangibile", "effect": "boost_max_hp", "value": 50, "description": "Un'armatura sacra che aumenta la tua vita massima di 50 punti." },
+        { "name": "Spada della Verità", "effect": "boost_damage", "value": 20, "description": "Una spada luminosa che aumenta il tuo danno." },
+        { "name": "Scudo del Coraggio", "effect": "boost_defense", "value": 10, "description": "Un robusto scudo che aumenta la tua difesa." },
+        { "name": "Zaino Bucato", "effect": "debuff_max_hp", "value": 25, "description": "Un vecchio zaino bucato. La tua vita massima diminuisce di 25 punti!" },
+        { "name": "Lama Arrugginita", "effect": "debuff_damage", "value": 10, "description": "Una lama vecchia e arrugginita. Il tuo danno diminuisce di 10 punti!" },
+        { "name": "Stivali Pesanti", "effect": "debuff_defense", "value": 5, "description": "Stivali che sembrano fatti di piombo. La tua difesa diminuisce di 5 punti!" },
+        { "name": "Ciotola Vuota", "effect": "damage", "value": 5, "description": "Una ciotola di legno vuota che si spacca, procurandoti 5 danni." },
+        { "name": "Pergamena Maledetta", "effect": "debuff_all", "value": 5, "description": "Una pergamena maledetta, tutti i tuoi attributi sono diminuiti di 5 punti!" }
+    ];
+
+    const randomEventScenes = [
+        "meeting_anya", "meeting_eigon", "meeting_paladin", "random_event_box", "meeting_hermit"
+    ];
+
+    let gameState = {
+        playerParty: {
+            "maxHP": 150,
+            "currentHP": 150,
+            "damage": 20,
+            "defense": 0
+        },
+        currentEnemy: null,
+        inventory: [],
+        shuffledRandomEvents: []
+    };
+
+    let currentSceneId = "start";
+    let defending = false;
+    const storyTextDiv = document.getElementById("story-text");
+    const storyImage = document.getElementById("story-image");
+    const choicesContainer = document.getElementById("choices-container");
+    const loadingSpinner = document.getElementById("loading-spinner");
+    const combatStatsDiv = document.getElementById("combat-stats");
+    const playerHpDisplay = document.getElementById("player-hp-display");
+    const playerHpBarContainer = document.getElementById("player-hp-bar-container");
+    const enemyHpDisplay = document.getElementById("enemy-hp-display");
+    const enemyHpBar = document.getElementById("enemy-hp-bar");
+    const ERROR_IMAGE_URL = 'https://placehold.co/800x600/2c3e50/f1c40f?text=Errore+generazione+immagine';
+
+    // Funzione per mescolare un array (algoritmo di Fisher-Yates)
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    // Funzione per ottenere un numero 'count' di oggetti casuali e unici
+    function getRandomLoot(count) {
+        const shuffledLoot = shuffleArray([...allLootItems]);
+        return shuffledLoot.slice(0, count);
+    }
+
+    // Funzione per inizializzare o resettare lo stato del gioco
+    function initGame() {
+        gameState.playerParty = {
+            "maxHP": 150,
+            "currentHP": 150,
+            "damage": 20,
+            "defense": 0
+        };
+        gameState.inventory = [];
+        // Mescola e inizializza gli eventi casuali
+        gameState.shuffledRandomEvents = shuffleArray([...randomEventScenes]);
+        renderScene("start");
+    }
+    
+    // Funzione per generare un'immagine tramite API con gestione del retry
+    async function generateImage(prompt, retries = 0) {
+        const maxRetries = 5;
+        const baseDelay = 1000;
+
+        try {
+            const payload = { 
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseModalities: ['TEXT', 'IMAGE']
+                },
+            };
+            const apiKey = "AIzaSyA0wHbZlPtS3tMVfUv4WeTwjexsNnaJ-_U";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+            
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            if (!response.ok) {
+                if (response.status === 429 && retries < maxRetries) {
+                    const delay = baseDelay * Math.pow(2, retries);
+                    console.warn(`Errore 429: Troppe richieste. Riprovo in ${delay}ms...`);
+                    await new Promise(res => setTimeout(res, delay));
+                    return generateImage(prompt, retries + 1);
+                }
+                console.error("Errore API:", response.status, response.statusText);
+                return ERROR_IMAGE_URL;
+            }
+
+            const result = await response.json();
+            const candidate = result?.candidates?.[0];
+            const base64Data = candidate?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+
+            if (base64Data) {
+                return `data:image/png;base64,${base64Data}`;
+            } else if (candidate?.finishReason === 'PROHIBITED_CONTENT') {
+                console.error("Errore nella generazione dell'immagine: Contenuto del prompt proibito.");
+                storyTextDiv.textContent = 'Impossibile generare l\'immagine. Il prompt contiene contenuti che violano le norme di sicurezza. Prova con un prompt diverso.';
+                return ERROR_IMAGE_URL;
+            } else {
+                console.error("Errore nella generazione dell'immagine:", result);
+                return ERROR_IMAGE_URL;
+            }
+        } catch (error) {
+            console.error("Errore nella chiamata all'API per la generazione di immagini:", error);
+            return ERROR_IMAGE_URL;
+        }
+    }
+
+    // Funzione per renderizzare una scena di gioco
+    async function renderScene(sceneId) {
+        currentSceneId = sceneId;
+        const scene = storyData[sceneId];
+        
+        storyTextDiv.style.opacity = "0";
+        if (storyImage.src) {
+            storyImage.style.opacity = "0";
+        }
+        choicesContainer.innerHTML = '';
+        combatStatsDiv.style.display = 'none';
+
+        loadingSpinner.style.display = 'block';
+        storyImage.style.display = 'none';
+
+        if (scene.imagePrompt) {
+            const imageUrl = await generateImage(scene.imagePrompt);
+            if (imageUrl) {
+                storyImage.src = imageUrl;
+                storyImage.style.display = 'block';
+                setTimeout(() => storyImage.style.opacity = "1", 50);
+            }
+        } else {
+            storyImage.style.display = 'none';
+        }
+
+        loadingSpinner.style.display = 'none';
+        storyTextDiv.textContent = scene.text;
+        storyTextDiv.style.opacity = "1";
+        
+        // Logica per gli eventi casuali
+        if (sceneId === "random_event_trigger") {
+            if (gameState.shuffledRandomEvents.length > 0) {
+                const nextRandomEventId = gameState.shuffledRandomEvents.shift();
+                setTimeout(() => renderScene(nextRandomEventId), 1000);
+            } else {
+                renderScene("no_more_random_events");
+            }
+            return; // Esci dalla funzione per evitare di renderizzare due volte le scelte
+        }
+
+        if (scene.isCombat) {
+            gameState.currentEnemy = { ...scene.enemy };
+            renderCombat();
+        } else if (scene.isLoot) {
+            // Aggiunge oggetti specifici a una scena
+            const items = scene.items || [];
+            let itemMessage = "";
+            items.forEach(item => {
+                const appliedMessage = applyLootEffect(item);
+                itemMessage += `<p class="text-yellow-400 font-bold my-2">${appliedMessage}</p>`;
+            });
+            storyTextDiv.innerHTML += itemMessage;
+            scene.choices.forEach(choice => {
+                const button = document.createElement("button");
+                button.className = `choice-button`;
+                button.textContent = choice.text;
+                button.addEventListener("click", () => handleChoice(choice.nextScene));
+                choicesContainer.appendChild(button);
+            });
+        } else if (scene.isRandomLoot) {
+            // Aggiunge oggetti casuali a una scena
+            const items = getRandomLoot(scene.lootCount);
+            storyTextDiv.textContent = scene.text;
+            let itemMessage = "";
+            items.forEach(item => {
+                const appliedMessage = applyLootEffect(item);
+                itemMessage += `<p class="text-yellow-400 font-bold my-2">${appliedMessage}</p>`;
+            });
+            storyTextDiv.innerHTML += itemMessage;
+            
+            scene.choices.forEach(choice => {
+                const button = document.createElement("button");
+                button.className = `choice-button`;
+                button.textContent = choice.text;
+                button.addEventListener("click", () => handleChoice(choice.nextScene));
+                choicesContainer.appendChild(button);
+            });
+
+        } else {
+            scene.choices.forEach(choice => {
+                const button = document.createElement("button");
+                button.className = `choice-button ${choice.nextScene === 'start' ? 'restart-button' : ''}`;
+                button.textContent = choice.text;
+                button.addEventListener("click", () => handleChoice(choice.nextScene));
+                choicesContainer.appendChild(button);
+            });
+        }
+    }
+
+    // Applica gli effetti di un oggetto al giocatore e restituisce un messaggio
+    function applyLootEffect(item) {
+        let message = `Hai trovato: <strong>${item.name}</strong>! (${item.description}) `;
+        switch(item.effect) {
+            case "heal":
+                gameState.playerParty.currentHP = Math.min(gameState.playerParty.maxHP, gameState.playerParty.currentHP + item.value);
+                message += `Hai recuperato <strong>${item.value}</strong> HP!`;
+                break;
+            case "damage":
+                gameState.playerParty.currentHP -= item.value;
+                message += `Ti sei inflitto <strong>${item.value}</strong> danni!`;
+                break;
+            case "boost_max_hp":
+                gameState.playerParty.maxHP += item.value;
+                gameState.playerParty.currentHP += item.value;
+                message += `La tua vita massima è aumentata di <strong>${item.value}</strong>!`;
+                break;
+            case "debuff_max_hp":
+                gameState.playerParty.maxHP = Math.max(1, gameState.playerParty.maxHP - item.value);
+                if (gameState.playerParty.currentHP > gameState.playerParty.maxHP) {
+                    gameState.playerParty.currentHP = gameState.playerParty.maxHP;
+                }
+                message += `La tua vita massima è diminuita di <strong>${item.value}</strong>!`;
+                break;
+            case "boost_damage":
+                gameState.playerParty.damage += item.value;
+                message += `Il tuo danno è aumentato di <strong>${item.value}</strong>!`;
+                break;
+            case "debuff_damage":
+                gameState.playerParty.damage = Math.max(1, gameState.playerParty.damage - item.value);
+                message += `Il tuo danno è diminuito di <strong>${item.value}</strong>!`;
+                break;
+            case "boost_defense":
+                gameState.playerParty.defense += item.value;
+                message += `La tua difesa è aumentata di <strong>${item.value}</strong>!`;
+                break;
+            case "debuff_defense":
+                gameState.playerParty.defense = Math.max(0, gameState.playerParty.defense - item.value);
+                message += `La tua difesa è diminuita di <strong>${item.value}</strong>!`;
+                break;
+            case "debuff_all":
+                gameState.playerParty.maxHP = Math.max(1, gameState.playerParty.maxHP - item.value);
+                gameState.playerParty.currentHP = Math.min(gameState.playerParty.currentHP, gameState.playerParty.maxHP);
+                gameState.playerParty.damage = Math.max(1, gameState.playerParty.damage - item.value);
+                gameState.playerParty.defense = Math.max(0, gameState.playerParty.defense - item.value);
+                message += `Tutti i tuoi attributi sono diminuiti di <strong>${item.value}</strong>!`;
+                break;
+        }
+        gameState.inventory.push(item);
+        return message;
+    }
+
+    // Funzione per aggiornare l'interfaccia di combattimento
+    function updateUI() {
+        const playerHpPercentage = (gameState.playerParty.currentHP / gameState.playerParty.maxHP) * 100;
+        const enemyHpPercentage = (gameState.currentEnemy.currentHP / gameState.currentEnemy.maxHP) * 100;
+        
+        playerHpDisplay.textContent = `HP: ${gameState.playerParty.currentHP}/${gameState.playerParty.maxHP}`;
+        playerHpBarContainer.innerHTML = `<div class="hp-bar" style="width: ${playerHpPercentage}%;"></div>`;
+        enemyHpDisplay.textContent = `${gameState.currentEnemy.name} HP: ${gameState.currentEnemy.currentHP}/${gameState.currentEnemy.maxHP}`;
+        enemyHpBar.style.width = `${enemyHpPercentage}%`;
+        
+        // Aggiungo anche un contatore per gli oggetti
+        const inventoryItemsCount = {};
+        gameState.inventory.forEach(item => {
+            inventoryItemsCount[item.name] = (inventoryItemsCount[item.name] || 0) + 1;
+        });
+        
+        const inventoryDisplay = document.getElementById('inventory-display');
+        if (inventoryDisplay) {
+            inventoryDisplay.innerHTML = `Inventario:<br>${Object.keys(inventoryItemsCount).map(name => `<span>${name} (${inventoryItemsCount[name]})</span>`).join('<br>')}`;
+        }
+    }
+
+    // Funzione per renderizzare l'interfaccia di combattimento
+    function renderCombat() {
+        const scene = storyData[currentSceneId];
+        combatStatsDiv.style.display = 'flex';
+        choicesContainer.innerHTML = '';
+        updateUI();
+
+        // Aggiungo un pulsante per attaccare
+        const attackButton = document.createElement("button");
+        attackButton.className = "choice-button";
+        attackButton.textContent = "Attacca";
+        attackButton.addEventListener("click", () => takeTurn("attack"));
+        choicesContainer.appendChild(attackButton);
+
+        // Aggiungo un pulsante per difendersi
+        const defendButton = document.createElement("button");
+        defendButton.className = "choice-button";
+        defendButton.textContent = "Difendi";
+        defendButton.addEventListener("click", () => takeTurn("defend"));
+        choicesContainer.appendChild(defendButton);
+
+        // Aggiungo i pulsanti per gli oggetti nell'inventario
+        gameState.inventory.forEach((item, index) => {
+            const itemButton = document.createElement("button");
+            itemButton.className = "choice-button inventory-item";
+            itemButton.textContent = `Usa ${item.name}`;
+            itemButton.addEventListener("click", () => takeTurn("use_item", index));
+            choicesContainer.appendChild(itemButton);
+        });
+    }
+
+    // Funzione principale del turno di combattimento
+    function takeTurn(action, itemIndex = null) {
+        let playerMessage = '';
+        defending = false;
+
+        if (action === "attack") {
+            const damageDealt = gameState.playerParty.damage;
+            gameState.currentEnemy.currentHP -= damageDealt;
+            playerMessage = `Hai inflitto ${damageDealt} danni a ${gameState.currentEnemy.name}.`;
+        } else if (action === "defend") {
+            defending = true;
+            playerMessage = `Ti prepari a difenderti. La tua difesa è raddoppiata per questo turno.`;
+        } else if (action === "use_item" && itemIndex !== null) {
+            const item = gameState.inventory[itemIndex];
+            const effectMessage = applyLootEffect(item);
+            playerMessage = `Hai usato un oggetto: ${effectMessage}`;
+            gameState.inventory.splice(itemIndex, 1); // Rimuove l'oggetto dall'inventario
+        }
+
+        storyTextDiv.innerHTML = playerMessage;
+        updateUI();
+        
+        if (checkWinLose()) return;
+        
+        setTimeout(enemyTurn, 1500);
+    }
+    
+    // Funzione del turno del nemico
+    function enemyTurn() {
+        let enemyMessage = '';
+        const playerDamageTaken = Math.max(0, gameState.currentEnemy.damage - gameState.playerParty.defense * (defending ? 2 : 1));
+        gameState.playerParty.currentHP -= playerDamageTaken;
+        
+        enemyMessage = `${gameState.currentEnemy.name} ti attacca infliggendoti ${playerDamageTaken} danni.`;
+        storyTextDiv.innerHTML += `<br>${enemyMessage}`;
+        updateUI();
+
+        checkWinLose();
+    }
+    
+    // Funzione per controllare la fine della battaglia
+    function checkWinLose() {
+        const scene = storyData[currentSceneId];
+        if (gameState.currentEnemy.currentHP <= 0) {
+            storyTextDiv.innerHTML += `<br>Hai sconfitto ${gameState.currentEnemy.name}!`;
+            setTimeout(() => renderScene(scene.winScene), 2000);
+            return true;
+        }
+        if (gameState.playerParty.currentHP <= 0) {
+            storyTextDiv.innerHTML += `<br>Sei stato sconfitto...`;
+            setTimeout(() => renderScene(scene.loseScene), 2000);
+            return true;
+        }
+        return false;
+    }
+
+    // Funzione per gestire la scelta del giocatore
+    function handleChoice(nextScene) {
+        if (nextScene === "start") {
+            initGame();
+        } else {
+            renderScene(nextScene);
+        }
+    }
+
+    // Inizia il gioco al caricamento della pagina
+    initGame();
+</script>
+
+</body>
+</html>
